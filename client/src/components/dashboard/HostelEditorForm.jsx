@@ -54,7 +54,7 @@ export default function HostelEditorForm({ initialHostel = null, wardenName = ''
     if (
       initialHostel?.image &&
       !initialHostel.image.includes('placeholder') &&
-      !initialHostel.image.startsWith('/images/')
+      initialHostel.image !== '/images/hero-peshawar.jpg'
     ) {
       list.push(initialHostel.image);
     }

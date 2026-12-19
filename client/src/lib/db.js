@@ -26,7 +26,7 @@ export async function connectDB() {
       .connect(uri, {
         bufferCommands: false,
         maxPoolSize: 10,
-        serverSelectionTimeoutMS: 5000,
+        serverSelectionTimeoutMS: 15000,
       })
       .then((mongooseInstance) => mongooseInstance);
   }

@@ -37,7 +37,7 @@ export const PESHAWAR_AREAS = [
   {
     slug: 'university-town',
     name: 'University Town',
-    matchTerms: ['University Town', 'Town'],
+    matchTerms: ['University Town', 'Lalazar'],
     tagline: 'Quiet, tree-lined streets preferred by serious students.',
     badge: 'Quiet & Safe',
     universities: ['University of Peshawar', 'Khyber Medical College', 'ICMS'],

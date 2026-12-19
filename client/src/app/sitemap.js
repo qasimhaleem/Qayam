@@ -1,7 +1,7 @@
 import { PESHAWAR_AREAS, SITE_URL } from '@/lib/areas';
 import { getSitemapHostels } from '@/lib/hostels';
 
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap() {
   const now = new Date();
