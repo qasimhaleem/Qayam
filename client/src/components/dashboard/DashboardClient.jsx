@@ -16,6 +16,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import DashboardShell from './DashboardShell';
+import SmartImage from '../SmartImage';
 import { formatPrice } from '@/lib/utils';
 
 export default function DashboardClient() {
@@ -229,11 +230,15 @@ export default function DashboardClient() {
                 className="rounded-2xl bg-surface border border-border overflow-hidden card-elevation flex flex-col justify-between"
               >
                 <div className="p-4 flex gap-4 items-start">
-                  <img
-                    src={hostel.image || '/images/hero-peshawar.jpg'}
-                    alt={hostel.name}
-                    className="w-24 h-24 rounded-xl object-cover shrink-0 bg-surface-subtle"
-                  />
+                  <div className="relative w-24 h-24 rounded-xl overflow-hidden shrink-0 bg-surface-subtle">
+                    <SmartImage
+                      src={hostel.image || '/images/hero-peshawar.jpg'}
+                      alt={hostel.name}
+                      sizes="96px"
+                      quality={70}
+                      className="object-cover"
+                    />
+                  </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="px-2 py-0.5 rounded-full bg-brand-soft text-brand text-[11px] font-semibold">

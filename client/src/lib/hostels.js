@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { unstable_cache } from 'next/cache';
 import { connectDB, isDatabaseConfigured } from './db';
 import Hostel from '@/models/Hostel';
 import AreaSetting from '@/models/AreaSetting';
@@ -7,6 +8,12 @@ import { escapeRegex, parseNumericPrice } from './utils';
 
 const FALLBACK_API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || 'https://qayam.onrender.com/api';
+
+export const CACHE_TAGS = {
+  HOSTELS: 'hostels',
+  AREAS: 'areas',
+  hostel: (id) => `hostel-${id}`,
+};
 
 function serializeHostel(doc) {
   if (!doc) return null;
@@ -51,7 +58,16 @@ function serializeHostel(doc) {
 function applyInMemoryFilters(list, filters = {}) {
   let result = [...list];
 
-  if (filters.q) {
+  if (filters.warden) {
+    result = result.filter((h) => h.warden === String(filters.warden));
+  }
+
+  if (filters.city && filters.city !== 'all') {
+    const cNeedle = filters.city.toLowerCase();
+    result = result.filter((h) => h.city.toLowerCase().includes(cNeedle));
+  }
+
+  if (filters.q && filters.q.trim()) {
     const q = filters.q.toLowerCase().trim();
     result = result.filter(
       (h) =>
@@ -119,15 +135,14 @@ function applyInMemoryFilters(list, filters = {}) {
 async function fetchFallbackHostels() {
   try {
     const res = await fetch(`${FALLBACK_API_BASE}/hostels`, {
-      next: { revalidate: 60 },
-      signal: AbortSignal.timeout(6000),
+      next: { revalidate: 120, tags: [CACHE_TAGS.HOSTELS] },
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return [];
     const json = await res.json();
     if (!json.success || !Array.isArray(json.data)) return [];
     return json.data.map((doc) => {
       const serialized = serializeHostel(doc);
-      // Drop gallery array on list views to keep payloads fast
       delete serialized.images;
       return serialized;
     });
@@ -136,181 +151,57 @@ async function fetchFallbackHostels() {
   }
 }
 
-export async function getHostels(filters = {}) {
-  const page = Math.max(1, Number(filters.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(filters.limit) || 24));
+// Official Next.js Data Cache for all public hostel listings (5 min TTL, instant tag invalidation)
+const fetchAllHostelsCached = unstable_cache(
+  async () => {
+    if (isDatabaseConfigured()) {
+      try {
+        await connectDB();
+        const rawDocs = await Hostel.find({})
+          .select('-images')
+          .sort({ createdAt: -1 })
+          .lean();
+        return {
+          items: rawDocs.map(serializeHostel),
+          source: 'mongodb',
+        };
+      } catch (err) {
+        console.error('[fetchAllHostelsCached] MongoDB error:', err.message);
+      }
+    }
+    return {
+      items: await fetchFallbackHostels(),
+      source: 'fallback-api',
+    };
+  },
+  ['qayam-all-hostels-v1'],
+  { revalidate: 300, tags: [CACHE_TAGS.HOSTELS] }
+);
 
-  if (isDatabaseConfigured()) {
+// Official Next.js Data Cache for Peshawar area photo overrides
+const fetchAreaOverridesCached = unstable_cache(
+  async () => {
+    if (!isDatabaseConfigured()) return {};
     try {
       await connectDB();
-      const query = {};
-
-      if (filters.city && filters.city !== 'all') {
-        query.city = { $regex: escapeRegex(filters.city), $options: 'i' };
+      const docs = await AreaSetting.find({}).lean();
+      const map = {};
+      for (const d of docs) {
+        map[d.slug] = {
+          image: d.image,
+          tagline: d.tagline || '',
+        };
       }
-
-      if (filters.gender && filters.gender !== 'all') {
-        const cleanGender = escapeRegex(filters.gender.replace(/\s*only/i, '').trim());
-        query.gender = { $regex: cleanGender, $options: 'i' };
-      }
-
-      if (filters.warden && mongoose.Types.ObjectId.isValid(filters.warden)) {
-        query.warden = filters.warden;
-      }
-
-      if (filters.amenity && filters.amenity !== 'all') {
-        query.amenities = { $regex: escapeRegex(filters.amenity), $options: 'i' };
-      }
-
-      if (filters.area && filters.area !== 'all') {
-        const matchedArea = PESHAWAR_AREAS.find(
-          (a) =>
-            a.slug === filters.area.toLowerCase() ||
-            a.name.toLowerCase() === filters.area.toLowerCase()
-        );
-        const terms = matchedArea ? matchedArea.matchTerms : [filters.area];
-        const regexStr = terms.map(escapeRegex).join('|');
-        query.$or = [
-          { area: { $regex: regexStr, $options: 'i' } },
-          { location: { $regex: regexStr, $options: 'i' } },
-          { address: { $regex: regexStr, $options: 'i' } },
-        ];
-      }
-
-      if (filters.q && filters.q.trim()) {
-        const qRegex = escapeRegex(filters.q.trim());
-        const qOr = [
-          { name: { $regex: qRegex, $options: 'i' } },
-          { area: { $regex: qRegex, $options: 'i' } },
-          { location: { $regex: qRegex, $options: 'i' } },
-          { city: { $regex: qRegex, $options: 'i' } },
-          { description: { $regex: qRegex, $options: 'i' } },
-          { amenities: { $regex: qRegex, $options: 'i' } },
-        ];
-        if (query.$or) {
-          query.$and = [{ $or: query.$or }, { $or: qOr }];
-          delete query.$or;
-        } else {
-          query.$or = qOr;
-        }
-      }
-
-      // Exclude heavy base64 images array on list queries for fast processing
-      const rawDocs = await Hostel.find(query)
-        .select('-images')
-        .sort({ createdAt: -1 })
-        .lean();
-
-      let items = rawDocs.map(serializeHostel);
-
-      if (filters.maxPrice) {
-        const max = Number(filters.maxPrice);
-        if (Number.isFinite(max) && max > 0) {
-          items = items.filter((h) => h.numericPrice !== null && h.numericPrice <= max);
-        }
-      }
-
-      if (filters.sort === 'price_asc') {
-        items.sort((a, b) => (a.numericPrice ?? Infinity) - (b.numericPrice ?? Infinity));
-      } else if (filters.sort === 'price_desc') {
-        items.sort((a, b) => (b.numericPrice ?? 0) - (a.numericPrice ?? 0));
-      }
-
-      const total = items.length;
-      const start = (page - 1) * limit;
-      const paginated = items.slice(start, start + limit);
-
-      return {
-        hostels: paginated,
-        total,
-        page,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
-        source: 'mongodb',
-      };
-    } catch (err) {
-      console.error('[getHostels] MongoDB query failed, falling back to API:', err.message);
+      return map;
+    } catch {
+      return {};
     }
-  }
+  },
+  ['qayam-area-overrides-v1'],
+  { revalidate: 300, tags: [CACHE_TAGS.AREAS] }
+);
 
-  const fallbackAll = await fetchFallbackHostels();
-  const filtered = applyInMemoryFilters(fallbackAll, filters);
-  const total = filtered.length;
-  const start = (page - 1) * limit;
-
-  return {
-    hostels: filtered.slice(start, start + limit),
-    total,
-    page,
-    totalPages: Math.max(1, Math.ceil(total / limit)),
-    source: 'fallback-api',
-  };
-}
-
-export async function getHostelById(id) {
-  if (!id) return null;
-
-  if (isDatabaseConfigured() && mongoose.Types.ObjectId.isValid(id)) {
-    try {
-      await connectDB();
-      const doc = await Hostel.findById(id).lean();
-      if (doc) return serializeHostel(doc);
-    } catch (err) {
-      console.error('[getHostelById] MongoDB query failed:', err.message);
-    }
-  }
-
-  try {
-    const res = await fetch(`${FALLBACK_API_BASE}/hostels/${encodeURIComponent(id)}`, {
-      next: { revalidate: 60 },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    if (!json.success || !json.data) return null;
-    return serializeHostel(json.data);
-  } catch {
-    return null;
-  }
-}
-
-async function getAreaOverridesMap() {
-  if (!isDatabaseConfigured()) return {};
-  try {
-    await connectDB();
-    const docs = await AreaSetting.find({}).lean();
-    const map = {};
-    for (const d of docs) {
-      map[d.slug] = {
-        image: d.image,
-        tagline: d.tagline || '',
-      };
-    }
-    return map;
-  } catch {
-    return {};
-  }
-}
-
-export async function getAreaWithOverride(slug) {
-  const base = getAreaBySlug(slug);
-  if (!base) return null;
-  const overrides = await getAreaOverridesMap();
-  const custom = overrides[slug];
-  if (!custom) return { ...base, hasCustomPhoto: false };
-  return {
-    ...base,
-    image: custom.image || base.image,
-    tagline: custom.tagline || base.tagline,
-    hasCustomPhoto: Boolean(custom.image),
-  };
-}
-
-export async function getAreaSummaries() {
-  const [{ hostels }, overrides] = await Promise.all([
-    getHostels({ limit: 100 }),
-    getAreaOverridesMap(),
-  ]);
-
+function buildAreaSummaries(hostels, overrides) {
   return PESHAWAR_AREAS.map((area) => {
     const matched = hostels.filter((h) => matchHostelToArea(h, area));
     const prices = matched
@@ -330,22 +221,125 @@ export async function getAreaSummaries() {
   });
 }
 
-export async function getSitemapHostels() {
-  if (isDatabaseConfigured()) {
+// Single cached pass for Home page (eliminates duplicate DB queries)
+export async function getHomePageData() {
+  const [{ items: hostels, source }, overrides] = await Promise.all([
+    fetchAllHostelsCached(),
+    fetchAreaOverridesCached(),
+  ]);
+  const areaSummaries = buildAreaSummaries(hostels, overrides);
+  return { hostels, areaSummaries, source };
+}
+
+export async function getHostels(filters = {}) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(filters.limit) || 24));
+
+  // Warden dashboard queries bypass public cache so edits appear immediately
+  if (filters.warden && isDatabaseConfigured() && mongoose.Types.ObjectId.isValid(filters.warden)) {
     try {
       await connectDB();
-      const docs = await Hostel.find({}).select('_id createdAt').lean();
-      return docs.map((d) => ({
-        id: String(d._id),
-        lastModified: d.createdAt ? new Date(d.createdAt) : new Date(),
-      }));
-    } catch {
-      // fall through
+      const query = { warden: filters.warden };
+      if (filters.q && filters.q.trim()) {
+        const qRegex = escapeRegex(filters.q.trim());
+        query.$or = [
+          { name: { $regex: qRegex, $options: 'i' } },
+          { area: { $regex: qRegex, $options: 'i' } },
+        ];
+      }
+      const rawDocs = await Hostel.find(query)
+        .select('-images')
+        .sort({ createdAt: -1 })
+        .lean();
+      const items = rawDocs.map(serializeHostel);
+      const start = (page - 1) * limit;
+      return {
+        hostels: items.slice(start, start + limit),
+        total: items.length,
+        page,
+        totalPages: Math.max(1, Math.ceil(items.length / limit)),
+        source: 'mongodb',
+      };
+    } catch (err) {
+      console.error('[getHostels:warden] MongoDB error:', err.message);
     }
   }
 
-  const fallback = await fetchFallbackHostels();
-  return fallback.map((h) => ({
+  // Public listings read from Next.js Data Cache (sub-5ms on cache hit)
+  const { items: allHostels, source } = await fetchAllHostelsCached();
+  const filtered = applyInMemoryFilters(allHostels, filters);
+  const total = filtered.length;
+  const start = (page - 1) * limit;
+
+  return {
+    hostels: filtered.slice(start, start + limit),
+    total,
+    page,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    source,
+  };
+}
+
+export async function getHostelById(id) {
+  if (!id) return null;
+
+  const getCachedDetail = unstable_cache(
+    async () => {
+      if (isDatabaseConfigured() && mongoose.Types.ObjectId.isValid(id)) {
+        try {
+          await connectDB();
+          const doc = await Hostel.findById(id).lean();
+          if (doc) return serializeHostel(doc);
+        } catch (err) {
+          console.error('[getHostelById] MongoDB error:', err.message);
+        }
+      }
+
+      try {
+        const res = await fetch(`${FALLBACK_API_BASE}/hostels/${encodeURIComponent(id)}`, {
+          next: { revalidate: 120 },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (!json.success || !json.data) return null;
+        return serializeHostel(json.data);
+      } catch {
+        return null;
+      }
+    },
+    ['qayam-hostel-detail-v1', String(id)],
+    { revalidate: 300, tags: [CACHE_TAGS.HOSTELS, CACHE_TAGS.hostel(id)] }
+  );
+
+  return getCachedDetail();
+}
+
+export async function getAreaWithOverride(slug) {
+  const base = getAreaBySlug(slug);
+  if (!base) return null;
+  const overrides = await fetchAreaOverridesCached();
+  const custom = overrides[slug];
+  if (!custom) return { ...base, hasCustomPhoto: false };
+  return {
+    ...base,
+    image: custom.image || base.image,
+    tagline: custom.tagline || base.tagline,
+    hasCustomPhoto: Boolean(custom.image),
+  };
+}
+
+export async function getAreaSummaries() {
+  const [{ items: hostels }, overrides] = await Promise.all([
+    fetchAllHostelsCached(),
+    fetchAreaOverridesCached(),
+  ]);
+  return buildAreaSummaries(hostels, overrides);
+}
+
+export async function getSitemapHostels() {
+  const { items } = await fetchAllHostelsCached();
+  return items.map((h) => ({
     id: h._id,
     lastModified: h.createdAt ? new Date(h.createdAt) : new Date(),
   }));

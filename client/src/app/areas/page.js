@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { Map as MapIcon, ArrowRight } from 'lucide-react';
 import Navbar from '@/components/Navbar';
@@ -5,7 +6,7 @@ import Footer from '@/components/Footer';
 import AreasSearchClient from '@/components/AreasSearchClient';
 import { getAreaSummaries } from '@/lib/hostels';
 
-export const revalidate = 60;
+export const revalidate = 120;
 
 export const metadata = {
   title: 'Peshawar Hostel Areas — University Road, Abdara, Town, Hayatabad & Saddar',
@@ -16,9 +17,7 @@ export const metadata = {
   },
 };
 
-export default async function AreasPage({ searchParams }) {
-  const params = await searchParams;
-  const initialSearch = typeof params?.search === 'string' ? params.search : '';
+export default async function AreasPage() {
   const areaSummaries = await getAreaSummaries();
 
   return (
@@ -49,7 +48,17 @@ export default async function AreasPage({ searchParams }) {
           </Link>
         </div>
 
-        <AreasSearchClient areas={areaSummaries} initialSearch={initialSearch} />
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="h-72 rounded-2xl bg-surface border border-border animate-pulse" />
+              ))}
+            </div>
+          }
+        >
+          <AreasSearchClient areas={areaSummaries} />
+        </Suspense>
       </main>
 
       <Footer />

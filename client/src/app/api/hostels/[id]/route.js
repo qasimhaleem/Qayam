@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
-import { getHostelById } from '@/lib/hostels';
+import { getHostelById, CACHE_TAGS } from '@/lib/hostels';
 import { getAuthenticatedWarden } from '@/lib/auth';
 import Hostel from '@/models/Hostel';
 
@@ -103,6 +103,8 @@ export async function PUT(request, { params }) {
       runValidators: true,
     });
 
+    revalidateTag(CACHE_TAGS.HOSTELS);
+    revalidateTag(CACHE_TAGS.hostel(id));
     revalidatePath('/');
     revalidatePath('/areas');
     revalidatePath('/areas/[slug]', 'page');
@@ -155,6 +157,8 @@ export async function DELETE(request, { params }) {
 
     await existing.deleteOne();
 
+    revalidateTag(CACHE_TAGS.HOSTELS);
+    revalidateTag(CACHE_TAGS.hostel(id));
     revalidatePath('/');
     revalidatePath('/areas');
     revalidatePath('/areas/[slug]', 'page');

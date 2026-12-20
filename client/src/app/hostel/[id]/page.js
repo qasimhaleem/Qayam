@@ -16,11 +16,21 @@ import {
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import HostelGallery from '@/components/HostelGallery';
-import { getHostelById } from '@/lib/hostels';
+import { getHostelById, getSitemapHostels } from '@/lib/hostels';
 import { SITE_URL } from '@/lib/areas';
 import { formatPrice, formatTelHref, normalizePakistaniWhatsApp } from '@/lib/utils';
 
-export const revalidate = 60;
+export const revalidate = 120;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const items = await getSitemapHostels();
+    return items.slice(0, 50).map((item) => ({ id: item.id }));
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }) {
   const { id } = await params;

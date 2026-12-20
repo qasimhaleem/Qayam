@@ -1,13 +1,15 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, GraduationCap, Wallet, MapPin } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SmartImage from '@/components/SmartImage';
 import HostelExplorer from '@/components/HostelExplorer';
 import { PESHAWAR_AREAS, SITE_URL } from '@/lib/areas';
 import { getHostels, getAreaWithOverride } from '@/lib/hostels';
 
-export const revalidate = 60;
+export const revalidate = 120;
 
 export function generateStaticParams() {
   return PESHAWAR_AREAS.map((area) => ({ slug: area.slug }));
@@ -108,10 +110,12 @@ export default async function AreaDetailPage({ params }) {
 
               <div className="lg:col-span-5">
                 <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-border card-elevation">
-                  <img
+                  <SmartImage
                     src={area.image}
                     alt={`${area.name}, Peshawar`}
-                    className="w-full h-full object-cover"
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    priority
+                    className="object-cover"
                   />
                 </div>
               </div>
@@ -121,11 +125,13 @@ export default async function AreaDetailPage({ params }) {
 
         {/* Filtered Listings */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <HostelExplorer
-            initialHostels={hostels}
-            lockedAreaSlug={area.slug}
-            heading={`Stays in ${area.name}`}
-          />
+          <Suspense fallback={<div className="h-64 rounded-2xl bg-surface animate-pulse" />}>
+            <HostelExplorer
+              initialHostels={hostels}
+              lockedAreaSlug={area.slug}
+              heading={`Stays in ${area.name}`}
+            />
+          </Suspense>
         </div>
       </main>
 

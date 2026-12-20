@@ -1,30 +1,38 @@
 import Link from 'next/link';
 import { MapPin, BadgeCheck, BedDouble, ArrowUpRight } from 'lucide-react';
+import SmartImage from './SmartImage';
 import { cn, formatPrice } from '@/lib/utils';
 
-export default function HostelCard({ hostel, distanceKm = null }) {
-  const isGirls = hostel.gender?.toLowerCase().includes('girl') || hostel.gender?.toLowerCase().includes('female');
-  const isBoys = hostel.gender?.toLowerCase().includes('boy') || hostel.gender?.toLowerCase().includes('male');
+export default function HostelCard({ hostel, distanceKm = null, priority = false }) {
+  const isGirls =
+    hostel.gender?.toLowerCase().includes('girl') ||
+    hostel.gender?.toLowerCase().includes('female');
+  const isBoys =
+    hostel.gender?.toLowerCase().includes('boy') ||
+    hostel.gender?.toLowerCase().includes('male');
 
   const topAmenities = Array.isArray(hostel.amenities) ? hostel.amenities.slice(0, 3) : [];
-  const extraCount = Array.isArray(hostel.amenities) && hostel.amenities.length > 3 ? hostel.amenities.length - 3 : 0;
+  const extraCount =
+    Array.isArray(hostel.amenities) && hostel.amenities.length > 3
+      ? hostel.amenities.length - 3
+      : 0;
 
   return (
     <Link
       href={`/hostel/${hostel._id}`}
       className="group flex flex-col bg-surface rounded-2xl border border-border/90 overflow-hidden card-elevation hover:card-elevation-hover hover:-translate-y-1 transition-all duration-300 ease-out"
     >
-      {/* Photo */}
+      {/* Optimized Next.js Image */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
-        <img
+        <SmartImage
           src={hostel.image || '/images/hero-peshawar.jpg'}
           alt={`${hostel.name} in ${hostel.area || hostel.city}`}
-          loading="lazy"
-          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          priority={priority}
+          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
         />
 
-        {/* Subtle single badge */}
-        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+        <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">
           <span
             className={cn(
               'px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md shadow-xs',
@@ -40,7 +48,7 @@ export default function HostelCard({ hostel, distanceKm = null }) {
         </div>
 
         {distanceKm !== null && Number.isFinite(distanceKm) && (
-          <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-ink/80 text-white text-[11px] font-medium backdrop-blur-md">
+          <span className="absolute bottom-3 left-3 z-10 px-2.5 py-1 rounded-full bg-ink/80 text-white text-[11px] font-medium backdrop-blur-md">
             {distanceKm.toFixed(1)} km away
           </span>
         )}
@@ -53,21 +61,26 @@ export default function HostelCard({ hostel, distanceKm = null }) {
             <h3 className="text-base font-bold text-ink tracking-tight leading-snug group-hover:text-brand transition-colors line-clamp-1">
               {hostel.name}
             </h3>
-            <BadgeCheck className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-label="Verified listing" />
+            <BadgeCheck
+              className="w-4 h-4 text-brand shrink-0 mt-0.5"
+              aria-label="Verified listing"
+            />
           </div>
 
           <p className="text-sm text-ink-muted flex items-center gap-1 line-clamp-1">
             <MapPin className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
             <span>
               {hostel.area || hostel.location}
-              {hostel.city && !String(hostel.area || hostel.location).toLowerCase().includes(hostel.city.toLowerCase())
+              {hostel.city &&
+              !String(hostel.area || hostel.location)
+                .toLowerCase()
+                .includes(hostel.city.toLowerCase())
                 ? `, ${hostel.city}`
                 : ''}
             </span>
           </p>
         </div>
 
-        {/* Clean Amenity Row */}
         {topAmenities.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {topAmenities.map((item) => (
@@ -86,7 +99,6 @@ export default function HostelCard({ hostel, distanceKm = null }) {
           </div>
         )}
 
-        {/* Footer row: Price + Beds */}
         <div className="pt-3 border-t border-border/70 flex items-end justify-between gap-2">
           <div>
             <p className="text-lg font-extrabold text-ink tracking-tight leading-none">

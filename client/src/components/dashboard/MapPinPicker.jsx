@@ -1,5 +1,6 @@
 'use client';
 
+import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Navigation, RotateCcw } from 'lucide-react';
 import { PESHAWAR_CENTER } from '@/lib/areas';

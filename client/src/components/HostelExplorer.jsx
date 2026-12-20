@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Navigation, SlidersHorizontal, RotateCcw, Map as MapIcon, Search } from 'lucide-react';
 import HostelCard from './HostelCard';
 import { PESHAWAR_AREAS, COMMON_AMENITIES, matchHostelToArea } from '@/lib/areas';
@@ -10,14 +11,12 @@ import { cn, haversineDistanceKm } from '@/lib/utils';
 export default function HostelExplorer({
   initialHostels = [],
   lockedAreaSlug = null,
-  initialQuery = '',
-  initialArea = 'all',
-  initialGender = 'all',
   heading = 'Available hostels in Peshawar',
 }) {
-  const [search, setSearch] = useState(initialQuery);
-  const [area, setArea] = useState(lockedAreaSlug || initialArea || 'all');
-  const [gender, setGender] = useState(initialGender || 'all');
+  const searchParams = useSearchParams();
+  const [search, setSearch] = useState('');
+  const [area, setArea] = useState(lockedAreaSlug || 'all');
+  const [gender, setGender] = useState('all');
   const [maxPrice, setMaxPrice] = useState('all');
   const [amenity, setAmenity] = useState('all');
   const [sort, setSort] = useState('newest');
@@ -28,10 +27,13 @@ export default function HostelExplorer({
   const [locationError, setLocationError] = useState('');
 
   useEffect(() => {
-    setSearch(initialQuery || '');
-    if (!lockedAreaSlug) setArea(initialArea || 'all');
-    setGender(initialGender || 'all');
-  }, [initialQuery, initialArea, initialGender, lockedAreaSlug]);
+    const q = searchParams.get('q') || '';
+    const a = searchParams.get('area') || 'all';
+    const g = searchParams.get('gender') || 'all';
+    setSearch(q);
+    if (!lockedAreaSlug) setArea(a);
+    setGender(g);
+  }, [searchParams, lockedAreaSlug]);
 
   const handleNearMe = () => {
     if (!navigator.geolocation) {
@@ -367,11 +369,12 @@ export default function HostelExplorer({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredHostels.map((hostel) => (
+          {filteredHostels.map((hostel, idx) => (
             <HostelCard
               key={hostel._id}
               hostel={hostel}
               distanceKm={hostel.distanceKm}
+              priority={idx < 3}
             />
           ))}
         </div>

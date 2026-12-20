@@ -1,11 +1,18 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Search, ArrowRight, GraduationCap, MapPin } from 'lucide-react';
+import SmartImage from './SmartImage';
 
-export default function AreasSearchClient({ areas = [], initialSearch = '' }) {
-  const [query, setQuery] = useState(initialSearch);
+export default function AreasSearchClient({ areas = [] }) {
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    setQuery(searchParams.get('search') || '');
+  }, [searchParams]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -21,7 +28,6 @@ export default function AreasSearchClient({ areas = [], initialSearch = '' }) {
 
   return (
     <div className="space-y-8">
-      {/* Clean Search Bar */}
       <div className="max-w-xl relative">
         <Search className="w-4 h-4 text-ink-subtle absolute left-4 top-1/2 -translate-y-1/2" />
         <input
@@ -33,7 +39,6 @@ export default function AreasSearchClient({ areas = [], initialSearch = '' }) {
         />
       </div>
 
-      {/* Area Cards Grid */}
       {filtered.length === 0 ? (
         <div className="p-10 rounded-2xl bg-surface border border-border text-center space-y-2">
           <p className="font-bold text-ink">No Peshawar area matched &ldquo;{query}&rdquo;</p>
@@ -47,24 +52,25 @@ export default function AreasSearchClient({ areas = [], initialSearch = '' }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((area) => (
+          {filtered.map((area, idx) => (
             <Link
               key={area.slug}
               href={`/areas/${area.slug}`}
               className="group flex flex-col bg-surface rounded-2xl border border-border overflow-hidden card-elevation hover:card-elevation-hover hover:-translate-y-1 transition-all duration-300"
             >
               <div className="relative aspect-[16/10] overflow-hidden bg-surface-subtle">
-                <img
+                <SmartImage
                   src={area.image}
                   alt={`${area.name} Peshawar`}
-                  loading="lazy"
-                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  priority={idx < 3}
+                  className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-surface/95 text-ink text-[11px] font-semibold backdrop-blur-md">
+                <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-surface/95 text-ink text-[11px] font-semibold backdrop-blur-md">
                   {area.badge}
                 </span>
-                <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 text-white text-xs font-semibold">
+                <span className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1 text-white text-xs font-semibold">
                   <MapPin className="w-3.5 h-3.5" />
                   {area.count > 0 ? `${area.count} listed` : 'Explore stays'}
                 </span>
@@ -82,9 +88,7 @@ export default function AreasSearchClient({ areas = [], initialSearch = '' }) {
                         : area.typicalRent}
                     </span>
                   </div>
-                  <p className="text-sm text-ink-muted leading-relaxed">
-                    {area.tagline}
-                  </p>
+                  <p className="text-sm text-ink-muted leading-relaxed">{area.tagline}</p>
                 </div>
 
                 <div className="space-y-3 pt-3 border-t border-border/70">

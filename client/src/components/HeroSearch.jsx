@@ -1,15 +1,23 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, MapPin, Users } from 'lucide-react';
 import { PESHAWAR_AREAS } from '@/lib/areas';
 
-export default function HeroSearch({ initialQuery = '', initialArea = 'all', initialGender = 'all' }) {
+export default function HeroSearch() {
   const router = useRouter();
-  const [query, setQuery] = useState(initialQuery);
-  const [area, setArea] = useState(initialArea);
-  const [gender, setGender] = useState(initialGender);
+  const searchParams = useSearchParams();
+
+  const [query, setQuery] = useState('');
+  const [area, setArea] = useState('all');
+  const [gender, setGender] = useState('all');
+
+  useEffect(() => {
+    setQuery(searchParams.get('q') || '');
+    setArea(searchParams.get('area') || 'all');
+    setGender(searchParams.get('gender') || 'all');
+  }, [searchParams]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -18,7 +26,7 @@ export default function HeroSearch({ initialQuery = '', initialArea = 'all', ini
     if (area && area !== 'all') params.set('area', area);
     if (gender && gender !== 'all') params.set('gender', gender);
     const qs = params.toString();
-    router.push(qs ? `/?${qs}#listings` : '/#listings');
+    router.push(qs ? `/?${qs}#listings` : '/#listings', { scroll: true });
   };
 
   return (
@@ -26,7 +34,6 @@ export default function HeroSearch({ initialQuery = '', initialArea = 'all', ini
       onSubmit={handleSubmit}
       className="w-full max-w-3xl bg-surface rounded-2xl sm:rounded-full p-2 shadow-xl shadow-black/15 border border-white/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5"
     >
-      {/* Search Input */}
       <div className="flex-1 flex items-center gap-2.5 px-4 py-2.5 sm:py-2">
         <Search className="w-4 h-4 text-ink-subtle shrink-0" />
         <input
@@ -41,7 +48,6 @@ export default function HeroSearch({ initialQuery = '', initialArea = 'all', ini
 
       <div className="hidden sm:block h-7 w-px bg-border" />
 
-      {/* Peshawar Area */}
       <div className="flex items-center gap-2 px-4 py-2.5 sm:py-2 sm:w-44">
         <MapPin className="w-4 h-4 text-brand shrink-0" />
         <select
@@ -61,7 +67,6 @@ export default function HeroSearch({ initialQuery = '', initialArea = 'all', ini
 
       <div className="hidden sm:block h-7 w-px bg-border" />
 
-      {/* Gender */}
       <div className="flex items-center gap-2 px-4 py-2.5 sm:py-2 sm:w-36">
         <Users className="w-4 h-4 text-brand shrink-0" />
         <select
@@ -70,13 +75,12 @@ export default function HeroSearch({ initialQuery = '', initialArea = 'all', ini
           aria-label="Hostel type"
           className="w-full bg-transparent text-sm font-medium text-ink focus:outline-none cursor-pointer"
         >
-          <option value="all">Boys & Girls</option>
+          <option value="all">Boys &amp; Girls</option>
           <option value="Boys">Boys Only</option>
           <option value="Girls">Girls Only</option>
         </select>
       </div>
 
-      {/* Submit */}
       <button
         type="submit"
         className="px-6 py-3 sm:py-2.5 rounded-xl sm:rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition-all duration-200 active:scale-[0.98] cursor-pointer shrink-0"

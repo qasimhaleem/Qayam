@@ -1,24 +1,19 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck, PhoneCall, Percent } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SmartImage from '@/components/SmartImage';
 import HeroSearch from '@/components/HeroSearch';
 import HostelExplorer from '@/components/HostelExplorer';
 import HomeFaq from '@/components/HomeFaq';
-import { getHostels, getAreaSummaries } from '@/lib/hostels';
+import { getHomePageData } from '@/lib/hostels';
 
-export const revalidate = 60;
+// Official Next.js ISR: pre-rendered static HTML revalidated every 120s + instant tag revalidation
+export const revalidate = 120;
 
-export default async function HomePage({ searchParams }) {
-  const params = await searchParams;
-  const initialQuery = typeof params?.q === 'string' ? params.q : '';
-  const initialArea = typeof params?.area === 'string' ? params.area : 'all';
-  const initialGender = typeof params?.gender === 'string' ? params.gender : 'all';
-
-  const [{ hostels }, areaSummaries] = await Promise.all([
-    getHostels({ limit: 100 }),
-    getAreaSummaries(),
-  ]);
+export default async function HomePage() {
+  const { hostels, areaSummaries } = await getHomePageData();
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -28,10 +23,13 @@ export default async function HomePage({ searchParams }) {
         {/* Clean American-Style Hero */}
         <section className="relative overflow-hidden border-b border-border">
           <div className="absolute inset-0">
-            <img
+            <SmartImage
               src="/images/hero-peshawar.jpg"
               alt="Student hostel residences in Peshawar"
-              className="w-full h-full object-cover"
+              sizes="100vw"
+              priority
+              quality={80}
+              className="object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-ink/70 via-ink/60 to-ink/75" />
           </div>
@@ -50,11 +48,13 @@ export default async function HomePage({ searchParams }) {
             </p>
 
             <div className="animate-fade-up-delay-2 mt-8 w-full flex justify-center">
-              <HeroSearch
-                initialQuery={initialQuery}
-                initialArea={initialArea}
-                initialGender={initialGender}
-              />
+              <Suspense
+                fallback={
+                  <div className="w-full max-w-3xl h-14 rounded-full bg-surface/90 animate-pulse" />
+                }
+              >
+                <HeroSearch />
+              </Suspense>
             </div>
 
             {/* Clean Quick Area Chips */}
@@ -74,15 +74,20 @@ export default async function HomePage({ searchParams }) {
 
         {/* Primary Student Listings */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-          <HostelExplorer
-            initialHostels={hostels}
-            initialQuery={initialQuery}
-            initialArea={initialArea}
-            initialGender={initialGender}
-          />
+          <Suspense
+            fallback={
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-80 rounded-2xl bg-surface border border-border animate-pulse" />
+                ))}
+              </div>
+            }
+          >
+            <HostelExplorer initialHostels={hostels} />
+          </Suspense>
         </div>
 
-        {/* Peshawar Areas Showcase (Clean Editorial Grid) */}
+        {/* Peshawar Areas Showcase */}
         <section className="border-t border-border bg-surface py-16 sm:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
@@ -110,11 +115,11 @@ export default async function HomePage({ searchParams }) {
                   href={`/areas/${area.slug}`}
                   className="group relative rounded-2xl overflow-hidden border border-border bg-surface-subtle aspect-[16/10] flex flex-col justify-end p-5 card-elevation hover:card-elevation-hover transition-all duration-300"
                 >
-                  <img
+                  <SmartImage
                     src={area.image}
                     alt={`${area.name} Peshawar hostels`}
-                    loading="lazy"
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent" />
                   <div className="relative z-10 text-white space-y-1">
@@ -128,12 +133,8 @@ export default async function HomePage({ searchParams }) {
                         </span>
                       )}
                     </div>
-                    <h3 className="text-xl font-bold tracking-tight">
-                      {area.name}
-                    </h3>
-                    <p className="text-xs text-white/80 line-clamp-1">
-                      {area.tagline}
-                    </p>
+                    <h3 className="text-xl font-bold tracking-tight">{area.name}</h3>
+                    <p className="text-xs text-white/80 line-clamp-1">{area.tagline}</p>
                   </div>
                 </Link>
               ))}

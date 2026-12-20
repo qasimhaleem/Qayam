@@ -1,8 +1,10 @@
 'use client';
 
+import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Search, List, Map as MapIcon, ArrowUpRight } from 'lucide-react';
+import SmartImage from './SmartImage';
 import { PESHAWAR_AREAS, PESHAWAR_CENTER, matchHostelToArea } from '@/lib/areas';
 import { cn, formatPrice } from '@/lib/utils';
 
@@ -244,11 +246,15 @@ export default function InteractiveMapClient({ hostels = [] }) {
                       : 'border-border hover:border-brand/40'
                   )}
                 >
-                  <img
-                    src={hostel.image || '/images/hero-peshawar.jpg'}
-                    alt={hostel.name}
-                    className="w-24 h-20 rounded-xl object-cover shrink-0 bg-surface-subtle"
-                  />
+                  <div className="relative w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-surface-subtle">
+                    <SmartImage
+                      src={hostel.image || '/images/hero-peshawar.jpg'}
+                      alt={hostel.name}
+                      sizes="96px"
+                      quality={70}
+                      className="object-cover"
+                    />
+                  </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-sm font-bold text-ink truncate">{hostel.name}</h3>

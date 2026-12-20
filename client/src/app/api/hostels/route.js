@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { connectDB } from '@/lib/db';
-import { getHostels } from '@/lib/hostels';
+import { getHostels, CACHE_TAGS } from '@/lib/hostels';
 import { getAuthenticatedWarden } from '@/lib/auth';
 import Hostel from '@/models/Hostel';
 
@@ -99,6 +99,7 @@ export async function POST(request) {
       warden: warden._id,
     });
 
+    revalidateTag(CACHE_TAGS.HOSTELS);
     revalidatePath('/');
     revalidatePath('/areas');
     revalidatePath('/areas/[slug]', 'page');

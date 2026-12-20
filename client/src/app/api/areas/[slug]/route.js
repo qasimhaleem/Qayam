@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { getAuthenticatedWarden } from '@/lib/auth';
 import { getAreaBySlug } from '@/lib/areas';
+import { CACHE_TAGS } from '@/lib/hostels';
 import AreaSetting from '@/models/AreaSetting';
 
 export async function PUT(request, { params }) {
@@ -48,6 +49,7 @@ export async function PUT(request, { params }) {
       { new: true, upsert: true, runValidators: true }
     ).lean();
 
+    revalidateTag(CACHE_TAGS.AREAS);
     revalidatePath('/');
     revalidatePath('/areas');
     revalidatePath(`/areas/${slug}`);
@@ -91,6 +93,7 @@ export async function DELETE(request, { params }) {
     await connectDB();
     await AreaSetting.deleteOne({ slug });
 
+    revalidateTag(CACHE_TAGS.AREAS);
     revalidatePath('/');
     revalidatePath('/areas');
     revalidatePath(`/areas/${slug}`);
